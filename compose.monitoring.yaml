@@ -1,0 +1,39 @@
+services:
+  api:
+    environment:
+      MANAGEMENT_SERVER_PORT: "9091"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+      SERVER_TOMCAT_MBEANREGISTRY_ENABLED: "true"
+  consumer:
+    environment:
+      SPRING_MAIN_WEB_APPLICATION_TYPE: servlet
+      SERVER_PORT: "9091"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.69.0
+    networks: [data]
+    environment:
+      REDIS_ADDR: redis://redis-primary:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      REDIS_EXPORTER_CHECK_SINGLE_STREAMS: winner:stream
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    networks: [data]
+    ports: ["127.0.0.1:${PROM_PORT:-9090}:9090"]
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics-data:/prometheus
+  grafana:
+    image: grafana/grafana:12.1.1
+    networks: [data]
+    ports: ["${GRAFANA_BIND_IP:-127.0.0.1}:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set GRAFANA_PASSWORD}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./infra/monitoring/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/dashboards:/var/lib/event-dashboards:ro
+      - grafana-data:/var/lib/grafana
+volumes:
+  metrics-data:
+  grafana-data:

@@ -1,0 +1,112 @@
+x-redis: &redis
+  image: redis:${REDIS_TAG:-7.4-alpine}
+  environment:
+    REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+  networks: [data]
+
+services:
+  redis-primary:
+    <<: *redis
+    command:
+      - sh
+      - -ec
+      - |
+        exec 9>/data/primary.lock
+        flock -n 9
+        test ! -e /data/fenced
+        exec docker-entrypoint.sh redis-server /etc/redis/redis.conf --appendfsync always --requirepass "$$REDISCLI_AUTH" --masterauth "$$REDISCLI_AUTH"
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./infra/redis/redis.conf:/etc/redis/redis.conf:ro
+      - primary-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis-replica:
+    <<: *redis
+    depends_on:
+      redis-primary:
+        condition: service_healthy
+    command:
+      - sh
+      - -ec
+      - >-
+        exec docker-entrypoint.sh redis-server /etc/redis/redis.conf
+        --requirepass "$$REDISCLI_AUTH" --masterauth "$$REDISCLI_AUTH"
+        --replicaof "$$(getent hosts redis-primary | awk 'NR==1 {print $$1}')" 6379 --replica-read-only yes
+    volumes:
+      - ./infra/redis/redis.conf:/etc/redis/redis.conf:ro
+      - replica-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli info replication | grep -Eq '^(role:master|master_link_status:up)'"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  sentinel:
+    image: redis:${REDIS_TAG:-7.4-alpine}
+    networks: [data]
+    depends_on:
+      redis-replica:
+        condition: service_healthy
+    deploy:
+      replicas: 3
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    tmpfs:
+      - /run/sentinel:mode=1777
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        ip=$$(getent hosts redis-primary | awk 'NR==1 {print $$1}')
+        test -n "$$ip"
+        secret=$$(printf '%s' "$$REDISCLI_AUTH" | od -An -v -tx1 | tr -d ' \n' | sed 's/../\\x&/g')
+        {
+          echo "port 26379"
+          echo "dir /run/sentinel"
+          printf 'requirepass "%s"\n' "$$secret"
+          echo "sentinel monitor fan-event $$ip 6379 2"
+          printf 'sentinel auth-pass fan-event "%s"\n' "$$secret"
+          echo "sentinel down-after-milliseconds fan-event 5000"
+          echo "sentinel failover-timeout fan-event 30000"
+        } > /run/sentinel/sentinel.conf
+        exec redis-server /run/sentinel/sentinel.conf --sentinel
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 26379 sentinel ckquorum fan-event | grep -q '^OK'"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  postgres:
+    image: postgres:${POSTGRES_TAG:-16-alpine}
+    environment:
+      POSTGRES_DB: fan_event
+      POSTGRES_USER: fan_event
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    networks: [data]
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/001-winner.sql:/docker-entrypoint-initdb.d/001-winner.sql:ro
+      - ./infra/postgres/002-local-event.sql:/docker-entrypoint-initdb.d/002-local-event.sql:ro
+      - ./infra/postgres/check.sql:/checks/winner.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fan_event -d fan_event"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+networks:
+  data:
+
+volumes:
+  primary-data:
+  replica-data:
+  postgres-data:

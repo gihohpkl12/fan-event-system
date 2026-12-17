@@ -1,0 +1,32 @@
+redis-kill: ${REDIS_KILL:false}
+redis-kill-user-id: ${REDIS_KILL_USER_ID:1}
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:127.0.0.1}:${POSTGRES_PORT:5432}/fan_event
+    username: fan_event
+    password: ${POSTGRES_PASSWORD}
+  application:
+    name: event-api
+  profiles:
+    default: local
+  config:
+    import: classpath:redis.yaml
+server:
+  address: 127.0.0.1
+event:
+  rate: ${EVENT_RATE:1000}
+  parallelism: ${EVENT_PARALLELISM:32}
+  failure-threshold: ${EVENT_FAILURE_THRESHOLD:5}
+  cooldown-ms: ${EVENT_COOLDOWN_MS:1000}
+
+management:
+  endpoints.web.exposure.include: []
+  metrics.distribution.percentiles-histogram:
+    http.server.requests: true
+    event.redis: true
+    event.decision: true
+    event.consumer: true

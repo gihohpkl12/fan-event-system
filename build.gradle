@@ -1,0 +1,38 @@
+plugins {
+    id 'base'
+}
+
+def bootVersion = providers.gradleProperty('bootVersion').getOrElse('3.5.0')
+
+subprojects {
+    apply plugin: 'java'
+
+    repositories { mavenCentral() }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(17)
+        }
+    }
+
+    dependencies {
+        implementation platform("org.springframework.boot:spring-boot-dependencies:${bootVersion}")
+        compileOnly 'org.projectlombok:lombok'
+        annotationProcessor platform("org.springframework.boot:spring-boot-dependencies:${bootVersion}")
+        annotationProcessor 'org.projectlombok:lombok'
+        testCompileOnly 'org.projectlombok:lombok'
+        testAnnotationProcessor platform("org.springframework.boot:spring-boot-dependencies:${bootVersion}")
+        testAnnotationProcessor 'org.projectlombok:lombok'
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.named('test', Test) {
+        useJUnitPlatform { excludeTags 'infra' }
+    }
+
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '384m'
+        jvmArgs '-XX:ActiveProcessorCount=4'
+    }
+}

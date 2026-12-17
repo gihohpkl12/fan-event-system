@@ -1,0 +1,7 @@
+# Disposable, isolated Compose projects only.
+services:
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: local,redis-drill
+      REDIS_KILL: ${REDIS_KILL:-false}
+      REDIS_KILL_USER_ID: ${REDIS_KILL_USER_ID:-1}

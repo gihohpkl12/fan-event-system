@@ -1,0 +1,2 @@
+# Compatibility overlay. Sentinel is included in compose.yaml.
+services: {}

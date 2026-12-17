@@ -1,0 +1,9 @@
+**
+!event-api/
+!event-api/build/
+!event-api/build/distributions/
+!event-api/build/distributions/event-api.tar
+!event-consumer/
+!event-consumer/build/
+!event-consumer/build/distributions/
+!event-consumer/build/distributions/event-consumer.tar

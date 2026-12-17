@@ -1,0 +1,32 @@
+.gradle/
+.gradle-local/
+build/
+out/
+.idea/
+*.iml
+.env
+.env.*
+!.env.example
+*.log
+
+# Local documents, tools and load-test distributions
+/docs/
+/ngrinder/
+/contexts/
+/AGENTS.md
+/redis-performance.bat
+.vscode/
+*.code-workspace
+
+# Diagnostics, data and temporary files
+*--log.zip
+hs_err_pid*
+*.hprof
+*.rdb
+*.aof
+appendonlydir/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak

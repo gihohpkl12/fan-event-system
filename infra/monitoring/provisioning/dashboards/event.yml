@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: events
+    type: file
+    options:
+      path: /var/lib/event-dashboards

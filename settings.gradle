@@ -1,0 +1,2 @@
+rootProject.name = 'fan-event-system'
+include 'event-api', 'event-consumer', 'event-common'
